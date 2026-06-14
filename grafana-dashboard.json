@@ -1,0 +1,374 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "title": "Temperature Over Time",
+      "description": "Indoor temperature readings per room over the last 7 days",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "from(bucket: \"smart_building\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"environment\" and r._field == \"temperature_c\")\n  |> aggregateWindow(every: 15m, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisLabel": "Temperature (°C)",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "scheme",
+            "showPoints": "never"
+          },
+          "unit": "celsius"
+        }
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max", "min"] },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "title": "Current Humidity",
+      "description": "Latest humidity reading per room",
+      "type": "gauge",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "from(bucket: \"smart_building\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"environment\" and r._field == \"humidity_pct\")\n  |> last()\n  |> group(columns: [\"room\"])",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 30 },
+              { "color": "green", "value": 40 },
+              { "color": "orange", "value": 65 },
+              { "color": "red", "value": 75 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Total Energy Today",
+      "description": "Cumulative energy consumption across all floors today",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "from(bucket: \"smart_building\")\n  |> range(start: -1d)\n  |> filter(fn: (r) => r._measurement == \"energy\" and r._field == \"energy_kwh\")\n  |> last()\n  |> group()\n  |> sum()",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 200 },
+              { "color": "red", "value": 500 }
+            ]
+          }
+        }
+      },
+      "options": {
+        "graphMode": "area",
+        "textMode": "auto"
+      }
+    },
+    {
+      "title": "Energy Consumption by Floor",
+      "description": "Current power draw (kW) grouped by floor",
+      "type": "barchart",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 8 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "from(bucket: \"smart_building\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"energy\" and r._field == \"power_kw\")\n  |> last()\n  |> group(columns: [\"floor\"])\n  |> mean()",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatt",
+          "color": { "mode": "palette-classic" }
+        }
+      }
+    },
+    {
+      "title": "Temperature Heatmap",
+      "description": "Temperature distribution across rooms and time",
+      "type": "heatmap",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "from(bucket: \"smart_building\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"environment\" and r._field == \"temperature_c\")\n  |> aggregateWindow(every: 1h, fn: mean, createEmpty: false)",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "calculate": true,
+        "calculation": { "xBuckets": { "mode": "size" }, "yBuckets": { "mode": "count", "value": "10" } },
+        "color": { "scheme": "Oranges", "mode": "scheme" },
+        "yAxis": { "unit": "celsius" }
+      }
+    },
+    {
+      "title": "Occupancy by Zone",
+      "description": "People distribution across building zones",
+      "type": "piechart",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "from(bucket: \"smart_building\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"occupancy\" and r._field == \"people_count\")\n  |> last()\n  |> group(columns: [\"zone\"])\n  |> sum()",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" }
+        }
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "values": ["value", "percent"] },
+        "pieType": "donut"
+      }
+    },
+    {
+      "title": "Indoor vs Outdoor Temperature",
+      "description": "Compare average indoor temperature with outdoor weather data",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "indoor = from(bucket: \"smart_building\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"environment\" and r._field == \"temperature_c\")\n  |> aggregateWindow(every: 1h, fn: mean, createEmpty: false)\n  |> group()\n  |> aggregateWindow(every: 1h, fn: mean, createEmpty: false)\n  |> set(key: \"_field\", value: \"indoor_temp\")\n  |> yield(name: \"indoor\")\n\noutdoor = from(bucket: \"smart_building\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"weather\" and r._field == \"outdoor_temp_c\")\n  |> aggregateWindow(every: 1h, fn: mean, createEmpty: false)\n  |> set(key: \"_field\", value: \"outdoor_temp\")\n  |> yield(name: \"outdoor\")",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "gradientMode": "scheme"
+          }
+        }
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "title": "Alert Conditions",
+      "description": "Threshold alerts: high temperature (>28°C), high occupancy (>40 people)",
+      "type": "table",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "from(bucket: \"smart_building\")\n  |> range(start: -6h)\n  |> filter(fn: (r) => \n    (r._measurement == \"environment\" and r._field == \"temperature_c\" and r._value > 28.0) or\n    (r._measurement == \"occupancy\" and r._field == \"people_count\" and r._value > 40)\n  )\n  |> sort(columns: [\"_time\"], desc: true)\n  |> limit(n: 20)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "filterable": true }
+        }
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [{ "displayName": "_time", "desc": true }]
+      }
+    },
+    {
+      "title": "Latest Sensor Readings",
+      "description": "Most recent values from all measurements",
+      "type": "table",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "from(bucket: \"smart_building\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"environment\")\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "filterable": true }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "temperature_c" },
+            "properties": [{ "id": "unit", "value": "celsius" }, { "id": "decimals", "value": 1 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "humidity_pct" },
+            "properties": [{ "id": "unit", "value": "percent" }]
+          }
+        ]
+      }
+    },
+    {
+      "title": "Motion Activity Timeline",
+      "description": "Motion detected per zone over time (state timeline)",
+      "type": "state-timeline",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "from(bucket: \"smart_building\")\n  |> range(start: -24h)\n  |> filter(fn: (r) => r._measurement == \"occupancy\" and r._field == \"motion_detected\")\n  |> aggregateWindow(every: 15m, fn: last, createEmpty: false)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "transparent", "value": null },
+              { "color": "red", "value": 0 },
+              { "color": "green", "value": 1 }
+            ]
+          },
+          "mappings": [
+            { "type": "value", "options": { "false": { "text": "No Motion", "color": "red" }, "true": { "text": "Motion", "color": "green" } } }
+          ]
+        }
+      },
+      "options": {
+        "showValue": "auto",
+        "mergeValues": true,
+        "alignValue": "left"
+      }
+    },
+    {
+      "title": "Comfort Index by Room",
+      "description": "Average comfort index per room (0-100, optimal at 22°C/45% humidity)",
+      "type": "bargauge",
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 32 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "from(bucket: \"smart_building\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"environment\" and r._field == \"comfort_index\")\n  |> last()\n  |> group(columns: [\"room\"])",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 40 },
+              { "color": "yellow", "value": 60 },
+              { "color": "green", "value": 75 }
+            ]
+          }
+        }
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true
+      }
+    },
+    {
+      "title": "Weather Conditions",
+      "description": "Outdoor weather: wind speed and rainfall",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 38 },
+      "datasource": { "type": "influxdb", "uid": "" },
+      "targets": [
+        {
+          "query": "from(bucket: \"smart_building\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"weather\" and (r._field == \"wind_speed_kmh\" or r._field == \"rain_mm\"))\n  |> aggregateWindow(every: 1h, fn: mean, createEmpty: false)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 20,
+            "gradientMode": "scheme"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "wind_speed_kmh" },
+            "properties": [{ "id": "unit", "value": "velocitykmh" }, { "id": "custom.axisPlacement", "value": "left" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "rain_mm" },
+            "properties": [{ "id": "unit", "value": "lengthmm" }, { "id": "custom.axisPlacement", "value": "right" }, { "id": "custom.fillOpacity", "value": 50 }]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["iot", "smart-building", "big-data"],
+  "templating": {
+    "list": [
+      {
+        "name": "room",
+        "type": "query",
+        "datasource": { "type": "influxdb", "uid": "" },
+        "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"smart_building\", tag: \"room\")",
+        "multi": true,
+        "includeAll": true,
+        "current": { "text": "All", "value": "$__all" }
+      },
+      {
+        "name": "floor",
+        "type": "query",
+        "datasource": { "type": "influxdb", "uid": "" },
+        "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"smart_building\", tag: \"floor\")",
+        "multi": true,
+        "includeAll": true,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "time": { "from": "now-7d", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Smart Building Overview",
+  "uid": "smart-building-overview",
+  "version": 1
+}
